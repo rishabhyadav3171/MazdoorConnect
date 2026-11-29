@@ -14,7 +14,7 @@ builder.Services.AddControllers();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("BlazorPolicy", policy =>
-        policy.WithOrigins("https://localhost:7100")
+        policy.WithOrigins("https://localhost:7231")
               .AllowAnyHeader()
               .AllowAnyMethod());
 });

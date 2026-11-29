@@ -10,7 +10,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 // API ka address, ise apne asli API port se badlo
 builder.Services.AddScoped(sp => new HttpClient
 {
-    BaseAddress = new Uri("https://localhost:7200")
+    BaseAddress = new Uri("https://localhost:7083")
 });
 
 builder.Services.AddMudServices();
