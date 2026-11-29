@@ -1,0 +1,83 @@
+﻿@page "/skills"
+@inject HttpClient Http
+
+<PageTitle>स्किल चुनें</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">अपना काम चुनें</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else
+{
+    <MudGrid Spacing="2">
+        @foreach (var skill in _skills)
+        {
+            <MudItem xs="6">
+                <MudPaper Elevation="3"
+                          Class="pa-4 d-flex flex-column align-center"
+                          Style="@GetStyle(skill.SkillId)"
+                          @onclick="() => Select(skill.SkillId)">
+                    <MudIcon Icon="@GetIcon(skill.IconName)" Style="font-size:3rem;" />
+                    <MudText Typo="Typo.subtitle1" Class="mt-2">@skill.NameHindi</MudText>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+
+    @if (_selectedId is not null)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true"
+                   Size="Size.Large" Class="mt-6" Style="height:60px;">
+            सेव करें
+        </MudButton>
+    }
+}
+
+@code {
+    private List<SkillDto> _skills = new();
+    private bool _loading = true;
+    private string? _error;
+    private int? _selectedId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var result = await Http.GetFromJsonAsync<List<SkillDto>>("api/skills");
+            _skills = result ?? new();
+        }
+        catch (Exception)
+        {
+            _error = "डेटा नहीं मिल पाया। इंटरनेट जाँचें।";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Select(int id) => _selectedId = id;
+
+    private string GetStyle(int id) =>
+        _selectedId == id
+            ? "background-color:#2e7d32; color:white; cursor:pointer;"
+            : "cursor:pointer;";
+
+    private string GetIcon(string iconName) => iconName switch
+    {
+        "Construction" => Icons.Material.Filled.Construction,
+        "FormatPaint" => Icons.Material.Filled.FormatPaint,
+        "ElectricalServices" => Icons.Material.Filled.ElectricalServices,
+        "Plumbing" => Icons.Material.Filled.Plumbing,
+        "Engineering" => Icons.Material.Filled.Engineering,
+        "GridView" => Icons.Material.Filled.GridView,
+        "Handyman" => Icons.Material.Filled.Handyman,
+        _ => Icons.Material.Filled.Work
+    };
+}

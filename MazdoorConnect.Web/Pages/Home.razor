@@ -1,0 +1,32 @@
+﻿@page "/"
+@inject NavigationManager Nav
+
+<PageTitle>मजदूर कनेक्ट</PageTitle>
+
+<MudStack AlignItems="AlignItems.Center" Spacing="6" Class="mt-8">
+    <MudIcon Icon="@Icons.Material.Filled.Handshake" Size="Size.Large" Color="Color.Primary" Style="font-size:6rem;" />
+    <MudText Typo="Typo.h4">मजदूर कनेक्ट</MudText>
+    <MudText Typo="Typo.body1" Align="Align.Center">
+        घर बैठे काम पाइए, मिनटों में मजदूर ढूँढिए
+    </MudText>
+
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Warning"
+               Size="Size.Large"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.Engineering"
+               Style="height:80px; font-size:1.4rem;"
+               OnClick="@(() => Nav.NavigateTo("/skills"))">
+        मैं मजदूर हूँ
+    </MudButton>
+
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Info"
+               Size="Size.Large"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.Apartment"
+               Style="height:80px; font-size:1.4rem;"
+               OnClick="@(() => Nav.NavigateTo("/skills"))">
+        मैं काम देने वाला हूँ
+    </MudButton>
+</MudStack>
