@@ -44,7 +44,7 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
-    // Token सही चल रहा है या नहीं, यह जाँचने के लिए
+    // Token for Varification 
     [Authorize]
     [HttpGet("me")]
     public IActionResult Me()
