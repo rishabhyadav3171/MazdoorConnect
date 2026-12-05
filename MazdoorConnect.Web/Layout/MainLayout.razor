@@ -1,4 +1,7 @@
-﻿@inherits LayoutComponentBase
+﻿@using MudBlazor
+@inherits LayoutComponentBase
+@inject ClientAuthService Auth
+@inject NavigationManager Nav
 
 <MudThemeProvider />
 <MudPopoverProvider />
@@ -8,6 +11,14 @@
 <MudLayout>
     <MudAppBar Color="Color.Primary" Elevation="2">
         <MudText Typo="Typo.h6">मजदूर कनेक्ट</MudText>
+        <MudSpacer />
+        <AuthorizeView>
+            <Authorized>
+                <MudIconButton Icon="@Icons.Material.Filled.Logout"
+                               Color="Color.Inherit"
+                               OnClick="Logout" />
+            </Authorized>
+        </AuthorizeView>
     </MudAppBar>
 
     <MudMainContent>
@@ -16,3 +27,11 @@
         </MudContainer>
     </MudMainContent>
 </MudLayout>
+
+@code {
+    private async Task Logout()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("/", replace: true);
+    }
+}

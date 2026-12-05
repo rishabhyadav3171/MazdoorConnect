@@ -1,0 +1,36 @@
+﻿@page "/worker/home"
+@using MudBlazor
+@attribute [Authorize(Roles = Roles.Worker)]
+@inject HttpClient Http
+
+<PageTitle>मजदूर होम</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-2">नमस्ते! 🙏</MudText>
+<MudText Class="mb-4">
+    लॉगिन सफल हुआ। अगले phase में यहाँ आपकी प्रोफ़ाइल और "आज उपलब्ध हूँ" का स्विच आएगा।
+</MudText>
+
+<MudButton Variant="Variant.Outlined" OnClick="CheckMe">टोकन जाँचें (/api/auth/me)</MudButton>
+
+@if (_result is not null)
+{
+    <MudPaper Class="pa-3 mt-3">
+        <MudText Style="word-break:break-all;">@_result</MudText>
+    </MudPaper>
+}
+
+@code {
+    private string? _result;
+
+    private async Task CheckMe()
+    {
+        try
+        {
+            _result = await Http.GetStringAsync("api/auth/me");
+        }
+        catch (HttpRequestException ex)
+        {
+            _result = "Error: " + ex.Message;
+        }
+    }
+}

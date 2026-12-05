@@ -10,6 +10,8 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Skill> Skills => Set<Skill>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<OtpRequest> OtpRequests => Set<OtpRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +31,22 @@ public class AppDbContext : DbContext
                 new Skill { SkillId = 6, NameHindi = "टाइल वाले", NameEnglish = "Tiler", IconName = "GridView" },
                 new Skill { SkillId = 7, NameHindi = "कारपेंटर", NameEnglish = "Carpenter", IconName = "Handyman" }
             );
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(u => u.UserId);
+            entity.Property(u => u.MobileNumber).IsRequired().HasMaxLength(15);
+            entity.Property(u => u.Role).IsRequired().HasMaxLength(20);
+            entity.HasIndex(u => u.MobileNumber).IsUnique();
+        });
+
+        modelBuilder.Entity<OtpRequest>(entity =>
+        {
+            entity.HasKey(o => o.OtpId);
+            entity.Property(o => o.MobileNumber).IsRequired().HasMaxLength(15);
+            entity.Property(o => o.OtpHash).IsRequired().HasMaxLength(100);
+            entity.HasIndex(o => o.MobileNumber);
         });
     }
 }

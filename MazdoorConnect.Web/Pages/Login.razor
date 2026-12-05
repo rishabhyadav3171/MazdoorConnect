@@ -1,0 +1,135 @@
+﻿@page "/login/{Role}"
+@using MudBlazor
+@inject ClientAuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>लॉगिन</PageTitle>
+
+<MudStack AlignItems="AlignItems.Center" Spacing="4" Class="mt-6">
+    <MudIcon Icon="@Icons.Material.Filled.PhoneAndroid" Color="Color.Primary" Style="font-size:5rem;" />
+
+    <MudText Typo="Typo.h5" Align="Align.Center">
+        @(Role == Roles.Worker ? "मजदूर लॉगिन" : "काम देने वाले का लॉगिन")
+    </MudText>
+
+    @if (!_otpSent)
+    {
+        <MudTextField @bind-Value="_mobile"
+                      Label="मोबाइल नंबर"
+                      Variant="Variant.Outlined"
+                      InputType="InputType.Telephone"
+                      MaxLength="10"
+                      Immediate="true"
+                      FullWidth="true" />
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Size="Size.Large"
+                   FullWidth="true"
+                   Style="height:64px; font-size:1.3rem;"
+                   Disabled="@(_busy || !MobileValid)"
+                   OnClick="SendOtp">
+            OTP भेजें
+        </MudButton>
+    }
+    else
+    {
+        <MudText Typo="Typo.body1" Align="Align.Center">@_mobile पर OTP भेजा गया है</MudText>
+
+        <MudTextField @bind-Value="_otp"
+                      Label="6 अंकों का OTP"
+                      Variant="Variant.Outlined"
+                      InputType="InputType.Telephone"
+                      MaxLength="6"
+                      Immediate="true"
+                      FullWidth="true" />
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Size="Size.Large"
+                   FullWidth="true"
+                   Style="height:64px; font-size:1.3rem;"
+                   Disabled="@(_busy || !OtpValid)"
+                   OnClick="VerifyOtp">
+            जारी रखें
+        </MudButton>
+
+        <MudButton Variant="Variant.Text" OnClick="ChangeNumber">नंबर बदलें</MudButton>
+    }
+
+    @if (_devOtp is not null)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true">Development OTP: <b>@_devOtp</b></MudAlert>
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    }
+</MudStack>
+
+@code {
+    [Parameter] public string Role { get; set; } = Roles.Worker;
+
+    private string _mobile = string.Empty;
+    private string _otp = string.Empty;
+    private string? _devOtp;
+    private string? _error;
+    private bool _otpSent;
+    private bool _busy;
+
+    private bool MobileValid => _mobile is { Length: 10 };
+    private bool OtpValid => _otp is { Length: 6 };
+
+    protected override void OnParametersSet()
+    {
+        if (Role != Roles.Worker && Role != Roles.Builder)
+            Nav.NavigateTo("/", replace: true);
+    }
+
+    private async Task SendOtp()
+    {
+        _busy = true;
+        _error = null;
+
+        var (result, error) = await Auth.SendOtpAsync(_mobile, Role);
+
+        _busy = false;
+
+        if (result is null)
+        {
+            _error = error;
+            return;
+        }
+
+        _otpSent = true;
+        _devOtp = result.DevOtp;
+    }
+
+    private async Task VerifyOtp()
+    {
+        _busy = true;
+        _error = null;
+
+        var (result, error) = await Auth.VerifyOtpAsync(_mobile, _otp, Role);
+
+        _busy = false;
+
+        if (result is null)
+        {
+            _error = error;
+            return;
+        }
+
+        var target = result.Role == Roles.Builder ? "/builder/home" : "/worker/home";
+        Nav.NavigateTo(target, replace: true);
+    }
+
+    private void ChangeNumber()
+    {
+        _otpSent = false;
+        _otp = string.Empty;
+        _devOtp = null;
+        _error = null;
+    }
+}

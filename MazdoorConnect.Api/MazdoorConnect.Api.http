@@ -1,6 +1,24 @@
-@MazdoorConnect.Api_HostAddress = http://localhost:5110
+@host = https://localhost:7083
 
-GET {{MazdoorConnect.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 1. OTP bhejo
+POST {{host}}/api/auth/send-otp
+Content-Type: application/json
 
-###
+{
+  "mobileNumber": "9876543210",
+  "role": "Worker"
+}
+
+### 2. OTP verify (OTP wo daalo jo step 1 ke jawab me aaya)
+POST {{host}}/api/auth/verify-otp
+Content-Type: application/json
+
+{
+  "mobileNumber": "9876543210",
+  "otp": "123456",
+  "role": "Worker"
+}
+
+### 3. Token ke saath /me
+GET {{host}}/api/auth/me
+Authorization: Bearer YAHAN_TOKEN_PASTE_KARO
