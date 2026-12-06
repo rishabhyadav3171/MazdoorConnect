@@ -1,0 +1,112 @@
+﻿@page "/builder/profile"
+@using MudBlazor
+@attribute [Authorize(Roles = Roles.Builder)]
+@inject BuilderService Builders
+@inject NavigationManager Nav
+
+<PageTitle>मेरी प्रोफ़ाइल</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">मेरी प्रोफ़ाइल</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else
+{
+    <MudStack Spacing="3">
+        <MudTextField @bind-Value="_name"
+                      Label="आपका नाम"
+                      Variant="Variant.Outlined"
+                      MaxLength="60"
+                      Immediate="true" />
+
+        <MudTextField @bind-Value="_company"
+                      Label="कंपनी या फर्म का नाम (ज़रूरी नहीं)"
+                      Variant="Variant.Outlined"
+                      MaxLength="100" />
+
+        <MudTextField @bind-Value="_city"
+                      Label="शहर"
+                      Variant="Variant.Outlined"
+                      MaxLength="60" />
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_error</MudAlert>
+        }
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Success"
+                   Size="Size.Large"
+                   FullWidth="true"
+                   Style="height:64px; font-size:1.3rem;"
+                   Disabled="_saving"
+                   OnClick="Save">
+            सेव करें
+        </MudButton>
+    </MudStack>
+}
+
+@code {
+    private string _name = string.Empty;
+    private string _company = string.Empty;
+    private string _city = string.Empty;
+    private string? _error;
+    private bool _loading = true;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (profile, error) = await Builders.GetProfileAsync();
+
+        if (error is not null)
+        {
+            _error = error;
+        }
+        else if (profile is not null)
+        {
+            _name = profile.Name;
+            _company = profile.CompanyName;
+            _city = profile.City;
+        }
+
+        _loading = false;
+    }
+
+    private async Task Save()
+    {
+        _error = null;
+
+        if (_name.Trim().Length < 2)
+        {
+            _error = "अपना नाम लिखें।";
+            return;
+        }
+
+        if (_city.Trim().Length < 2)
+        {
+            _error = "अपना शहर लिखें।";
+            return;
+        }
+
+        _saving = true;
+
+        var (profile, error) = await Builders.SaveProfileAsync(new SaveBuilderProfileRequest
+        {
+            Name = _name,
+            CompanyName = _company,
+            City = _city
+        });
+
+        _saving = false;
+
+        if (profile is null)
+        {
+            _error = error;
+            return;
+        }
+
+        Nav.NavigateTo("/builder/home");
+    }
+}

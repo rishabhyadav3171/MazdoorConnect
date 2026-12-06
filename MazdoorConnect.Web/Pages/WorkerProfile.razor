@@ -1,0 +1,249 @@
+﻿@page "/worker/profile"
+@using MudBlazor
+@attribute [Authorize(Roles = Roles.Worker)]
+@inject WorkerService Workers
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>मेरी प्रोफ़ाइल</PageTitle>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else
+{
+    <MudText Typo="Typo.h5" Class="mb-4">@(_isEdit ? "प्रोफ़ाइल बदलें" : "अपनी प्रोफ़ाइल बनाएँ")</MudText>
+
+    <MudStack Spacing="4">
+
+        <MudTextField @bind-Value="_name"
+                      Label="आपका नाम"
+                      Variant="Variant.Outlined"
+                      MaxLength="60" />
+
+        <MudNumericField T="int"
+                         @bind-Value="_experience"
+                         Label="कितने साल का अनुभव"
+                         Variant="Variant.Outlined"
+                         Min="0"
+                         Max="60" />
+
+        <MudTextField @bind-Value="_area"
+                      Label="आप किस इलाके में रहते हैं (जैसे: सेक्टर 62, नोएडा)"
+                      Variant="Variant.Outlined"
+                      MaxLength="100" />
+
+        <div>
+            <MudText Typo="Typo.subtitle1" Class="mb-2">आप कौन सा काम करते हैं? (एक या ज़्यादा चुनें)</MudText>
+            <MudGrid Spacing="2">
+                @foreach (var skill in _skills)
+                {
+                    var selected = _selectedSkills.Contains(skill.SkillId);
+
+                    <MudItem xs="6">
+                        <MudPaper Elevation="3"
+                                  Class="pa-4 d-flex flex-column align-center"
+                                  Style="@(selected ? "background-color:#2e7d32; color:white; cursor:pointer;" : "cursor:pointer;")"
+                                  @onclick="() => ToggleSkill(skill.SkillId)">
+                            @* <MudIcon Icon="@SkillIcons.Get(skill.IconName)" Style="font-size:3rem;" /> *@
+                            <MudText Typo="Typo.subtitle1" Class="mt-2">@skill.NameHindi</MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        </div>
+
+        <div>
+            <MudButton Variant="Variant.Outlined"
+                       Color="@(_hasLocation ? Color.Success : Color.Primary)"
+                       Size="Size.Large"
+                       FullWidth="true"
+                       StartIcon="@Icons.Material.Filled.MyLocation"
+                       Disabled="_locating"
+                       OnClick="GetLocation">
+                @(_hasLocation ? "जगह मिल गई ✓ (दोबारा लें)" : "अपनी जगह लेने के लिए यहाँ दबाएँ")
+            </MudButton>
+
+            @if (_locationMessage is not null)
+            {
+                <MudText Typo="Typo.caption">@_locationMessage</MudText>
+            }
+        </div>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_error</MudAlert>
+        }
+
+        <MudStack Row="true" Spacing="2">
+            <MudButton Variant="Variant.Outlined"
+                       Size="Size.Large"
+                       Style="height:60px; flex:1;"
+                       Disabled="_saving"
+                       OnClick="Cancel">
+                पीछे
+            </MudButton>
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Warning"
+                       Size="Size.Large"
+                       Style="height:60px; flex:2;"
+                       Disabled="_saving"
+                       OnClick="Save">
+                सेव करें
+            </MudButton>
+        </MudStack>
+    </MudStack>
+}
+
+@code {
+    private List<SkillDto> _skills = new();
+    private HashSet<int> _selectedSkills = new();
+
+    private string _name = string.Empty;
+    private string _area = string.Empty;
+    private int _experience;
+    private double? _latitude;
+    private double? _longitude;
+
+    private string? _error;
+    private string? _locationMessage;
+    private bool _loading = true;
+    private bool _saving;
+    private bool _locating;
+    private bool _isEdit;
+
+    // JS (mazdoorGeo.getPosition) se aane wali location ka apna type
+    private sealed class GeoResult
+    {
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
+    }
+
+    private bool _hasLocation => _latitude is not null && _longitude is not null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (skills, skillError) = await Workers.GetSkillsAsync();
+
+        if (skills is null)
+        {
+            _error = skillError;
+            _loading = false;
+            return;
+        }
+
+        _skills = skills;
+
+        // Profile pehle se ho to form me bhar do (edit mode). (null, null) = abhi bani nahi.
+        var (profile, profileError) = await Workers.GetProfileAsync();
+
+        if (profile is not null)
+        {
+            _isEdit = true;
+            _name = profile.Name;
+            _area = profile.Area;
+            _experience = profile.ExperienceYears;
+            _latitude = profile.Latitude;
+            _longitude = profile.Longitude;
+            _selectedSkills = profile.SkillIds.ToHashSet();
+        }
+        else if (profileError is not null)
+        {
+            _error = profileError;
+        }
+
+        _loading = false;
+    }
+
+    private void ToggleSkill(int skillId)
+    {
+        if (!_selectedSkills.Add(skillId))
+            _selectedSkills.Remove(skillId);
+    }
+
+    private async Task GetLocation()
+    {
+        _locating = true;
+        _locationMessage = "जगह ढूँढ रहे हैं... ब्राउज़र की अनुमति दें।";
+
+        GeoResult? point = null;
+
+        try
+        {
+            point = await JS.InvokeAsync<GeoResult?>("mazdoorGeo.getPosition");
+        }
+        catch (JSException ex)
+        {
+            Console.WriteLine($"Location error: {ex.Message}");
+        }
+
+        _locating = false;
+
+        if (point is null)
+        {
+            _locationMessage = "जगह नहीं मिली। अनुमति दें या दोबारा कोशिश करें।";
+            return;
+        }
+
+        _latitude = point.Latitude;
+        _longitude = point.Longitude;
+        _locationMessage = null;
+    }
+
+    // Server jaisi hi jaanch, taaki galti pehle hi dikh jaaye
+    private string? Validate()
+    {
+        var name = _name.Trim();
+
+        if (name.Length < 2 || name.Length > 60)
+            return "नाम 2 से 60 अक्षर का होना चाहिए।";
+
+        if (_experience < 0 || _experience > 60)
+            return "अनुभव 0 से 60 साल के बीच होना चाहिए।";
+
+        if (_area.Trim().Length > 100)
+            return "इलाके का नाम बहुत लंबा है।";
+
+        if (_selectedSkills.Count == 0)
+            return "कम से कम एक काम चुनें।";
+
+        if (!_hasLocation)
+            return "\"जगह\" वाला बटन दबाकर अपनी जगह लें।";
+
+        return null;
+    }
+
+    private async Task Save()
+    {
+        _error = Validate();
+
+        if (_error is not null)
+            return;
+
+        _saving = true;
+
+        var (profile, error) = await Workers.SaveProfileAsync(new SaveWorkerProfileRequest
+        {
+            Name = _name.Trim(),
+            Area = _area.Trim(),
+            ExperienceYears = _experience,
+            Latitude = _latitude!.Value,
+            Longitude = _longitude!.Value,
+            SkillIds = _selectedSkills.ToList()
+        });
+
+        _saving = false;
+
+        if (profile is null)
+        {
+            _error = error;
+            return;
+        }
+
+        Nav.NavigateTo("/worker/home");
+    }
+
+    private void Cancel() => Nav.NavigateTo("/worker/home");
+}

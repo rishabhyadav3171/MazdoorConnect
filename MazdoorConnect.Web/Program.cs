@@ -23,5 +23,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<JwtAuthStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<JwtAuthStateProvider>());
 builder.Services.AddScoped<ClientAuthService>();
+builder.Services.AddScoped<WorkerService>();
+builder.Services.AddScoped<BuilderService>();
 
 await builder.Build().RunAsync();

@@ -12,6 +12,11 @@ public class AppDbContext : DbContext
     public DbSet<Skill> Skills => Set<Skill>();
     public DbSet<User> Users => Set<User>();
     public DbSet<OtpRequest> OtpRequests => Set<OtpRequest>();
+    public DbSet<WorkerProfile> WorkerProfiles => Set<WorkerProfile>();
+    public DbSet<WorkerSkill> WorkerSkills => Set<WorkerSkill>();
+    public DbSet<BuilderProfile> BuilderProfiles => Set<BuilderProfile>();
+    public DbSet<Job> Jobs => Set<Job>();
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +52,57 @@ public class AppDbContext : DbContext
             entity.Property(o => o.MobileNumber).IsRequired().HasMaxLength(15);
             entity.Property(o => o.OtpHash).IsRequired().HasMaxLength(100);
             entity.HasIndex(o => o.MobileNumber);
+        });
+
+        modelBuilder.Entity<WorkerProfile>(entity =>
+        {
+            entity.HasKey(w => w.WorkerId);
+            entity.Property(w => w.Name).IsRequired().HasMaxLength(60);
+            entity.Property(w => w.Area).HasMaxLength(100);
+            entity.Property(w => w.PhotoUrl).HasMaxLength(300);
+            entity.Property(w => w.AvgRating).HasPrecision(3, 2);
+            entity.HasIndex(w => w.UserId).IsUnique();
+
+            entity.HasOne<User>().WithOne().HasForeignKey<WorkerProfile>(w => w.UserId);
+            entity.HasMany(w => w.Skills).WithOne().HasForeignKey(ws => ws.WorkerId);
+        });
+
+        modelBuilder.Entity<WorkerSkill>(entity =>
+        {
+            entity.HasKey(ws => new { ws.WorkerId, ws.SkillId });
+
+            entity.HasOne<Skill>()
+                  .WithMany()
+                  .HasForeignKey(ws => ws.SkillId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BuilderProfile>(entity =>
+        {
+            entity.HasKey(b => b.BuilderId);
+            entity.Property(b => b.Name).IsRequired().HasMaxLength(60);
+            entity.Property(b => b.CompanyName).HasMaxLength(100);
+            entity.Property(b => b.City).HasMaxLength(60);
+            entity.HasIndex(b => b.UserId).IsUnique();
+
+            entity.HasOne<User>().WithOne().HasForeignKey<BuilderProfile>(b => b.UserId);
+        });
+
+        modelBuilder.Entity<Job>(entity =>
+        {
+            entity.HasKey(j => j.JobId);
+            entity.Property(j => j.DailyWage).HasPrecision(10, 2);
+            entity.Property(j => j.StartDate).HasColumnType("date");
+            entity.Property(j => j.Address).HasMaxLength(200);
+            entity.Property(j => j.Status).IsRequired().HasMaxLength(20);
+
+            entity.HasOne(j => j.Builder).WithMany().HasForeignKey(j => j.BuilderId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(j => j.Skill).WithMany().HasForeignKey(j => j.SkillId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            // "Khule kaam, aane wali tareekh" wali query tez rahe
+            entity.HasIndex(j => new { j.Status, j.StartDate });
         });
     }
 }

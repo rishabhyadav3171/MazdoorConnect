@@ -1,36 +1,139 @@
 ﻿@page "/worker/home"
 @using MudBlazor
 @attribute [Authorize(Roles = Roles.Worker)]
-@inject HttpClient Http
+@inject WorkerService Workers
+@inject NavigationManager Nav
 
 <PageTitle>मजदूर होम</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-2">नमस्ते! 🙏</MudText>
-<MudText Class="mb-4">
-    लॉगिन सफल हुआ। अगले phase में यहाँ आपकी प्रोफ़ाइल और "आज उपलब्ध हूँ" का स्विच आएगा।
-</MudText>
-
-<MudButton Variant="Variant.Outlined" OnClick="CheckMe">टोकन जाँचें (/api/auth/me)</MudButton>
-
-@if (_result is not null)
+@if (_loading)
 {
-    <MudPaper Class="pa-3 mt-3">
-        <MudText Style="word-break:break-all;">@_result</MudText>
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else if (_profile is null)
+{
+    <MudStack AlignItems="AlignItems.Center" Spacing="4" Class="mt-6">
+        <MudIcon Icon="@Icons.Material.Filled.Engineering" Color="Color.Primary" Style="font-size:5rem;" />
+        <MudText Typo="Typo.h5" Align="Align.Center">नमस्ते! 🙏</MudText>
+        <MudText Align="Align.Center">काम पाने के लिए पहले अपनी प्रोफ़ाइल बनाएँ।</MudText>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_error</MudAlert>
+        }
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Warning"
+                   Size="Size.Large"
+                   FullWidth="true"
+                   Style="height:72px; font-size:1.3rem;"
+                   OnClick="@(() => Nav.NavigateTo("/worker/profile"))">
+            प्रोफ़ाइल बनाएँ
+        </MudButton>
+    </MudStack>
+}
+else
+{
+    <MudText Typo="Typo.h5" Class="mb-3">नमस्ते, @_profile.Name 🙏</MudText>
+
+    <MudPaper Elevation="4"
+              Class="pa-5 mb-4"
+              Style="@(_profile.IsAvailableToday ? "background-color:#2e7d32; color:white;" : "")">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudText Typo="Typo.h6">आज काम के लिए उपलब्ध हूँ</MudText>
+            <MudSwitch T="bool"
+                       Value="_profile.IsAvailableToday"
+                       ValueChanged="OnAvailabilityChanged"
+                       Disabled="_saving"
+                       Color="Color.Warning"
+                       Size="Size.Large" />
+        </MudStack>
     </MudPaper>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+    }
+
+    <MudText Typo="Typo.h6" Class="mb-2">आसपास के काम (@Radius किमी)</MudText>
+
+    @if (_jobsError is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">@_jobsError</MudAlert>
+    }
+    else if (_jobs.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="mb-3">अभी आसपास आपकी स्किल का कोई काम नहीं है।</MudText>
+    }
+
+    @foreach (var job in _jobs)
+    {
+        <JobCard Job="job" DistanceKm="job.DistanceKm" ShowBuilder="true" />
+    }
+
+    @if (_jobs.Count > 0)
+    {
+        <MudText Typo="Typo.caption" Class="mb-3">
+            "हाँ, मैं आऊँगा" का बटन अगले phase में आएगा।
+        </MudText>
+    }
+
+    <MudButton Variant="Variant.Outlined"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.Edit"
+               OnClick="@(() => Nav.NavigateTo("/worker/profile"))">
+        प्रोफ़ाइल बदलें
+    </MudButton>
 }
 
 @code {
-    private string? _result;
+    private const int Radius = 10;
 
-    private async Task CheckMe()
+    private WorkerProfileDto? _profile;
+    private List<NearbyJobDto> _jobs = new();
+    private string? _error;
+    private string? _jobsError;
+    private bool _loading = true;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
     {
-        try
+        var (profile, error) = await Workers.GetProfileAsync();
+
+        _profile = profile;
+        _error = error;
+
+        if (profile is not null)
         {
-            _result = await Http.GetStringAsync("api/auth/me");
+            var (jobs, jobsError) = await Workers.GetNearbyJobsAsync(Radius);
+
+            if (jobs is not null)
+                _jobs = jobs;
+            else
+                _jobsError = jobsError;
         }
-        catch (HttpRequestException ex)
+
+        _loading = false;
+    }
+
+    private async Task OnAvailabilityChanged(bool newValue)
+    {
+        if (_profile is null)
+            return;
+
+        _error = null;
+        _saving = true;
+
+        var (updated, error) = await Workers.SetAvailabilityAsync(newValue);
+
+        _saving = false;
+
+        if (updated is null)
         {
-            _result = "Error: " + ex.Message;
+            _error = error;
+            return;
         }
+
+        _profile = updated;
     }
 }

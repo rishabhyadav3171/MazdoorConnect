@@ -1,0 +1,318 @@
+﻿@page "/builder/jobs/new"
+@using MudBlazor
+@attribute [Authorize(Roles = Roles.Builder)]
+@inject BuilderService Builders
+@inject WorkerService Workers
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>नया काम डालें</PageTitle>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else
+{
+    <MudText Typo="Typo.caption">स्टेप @_step / @TotalSteps</MudText>
+    <MudProgressLinear Value="@(_step * 100.0 / TotalSteps)" Color="Color.Primary" Class="mb-4" />
+
+    @switch (_step)
+    {
+        case 1:
+            <MudText Typo="Typo.h5" Class="mb-3">कौन सा मजदूर चाहिए?</MudText>
+            <MudGrid Spacing="2">
+                @foreach (var skill in _skills)
+                {
+                    <MudItem xs="6">
+                        <MudPaper Elevation="3"
+                                  Class="pa-4 d-flex flex-column align-center"
+                                  Style="@(_skillId == skill.SkillId ? "background-color:#2e7d32; color:white; cursor:pointer;" : "cursor:pointer;")"
+                                  @onclick="() => _skillId = skill.SkillId">
+                             @* <MudIcon Icon="@SkillIcons.Get(skill.IconName)" Style="font-size:3rem;" />  *@
+                            <MudText Typo="Typo.subtitle1" Class="mt-2">@skill.NameHindi</MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+            break;
+
+        case 2:
+            <MudText Typo="Typo.h5" Class="mb-3">कितने लोग चाहिए?</MudText>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="6" Class="mt-6">
+                <MudIconButton Icon="@Icons.Material.Filled.Remove"
+                               Variant="Variant.Filled"
+                               Size="Size.Large"
+                               Color="Color.Warning"
+                               OnClick="() => { if (_workers > 1) _workers--; }" />
+                <MudText Typo="Typo.h2">@_workers</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Add"
+                               Variant="Variant.Filled"
+                               Size="Size.Large"
+                               Color="Color.Success"
+                               OnClick="() => { if (_workers < 100) _workers++; }" />
+            </MudStack>
+            break;
+
+        case 3:
+            <MudText Typo="Typo.h5" Class="mb-3">काम कब से और कितने दिन?</MudText>
+            <MudStack Spacing="3">
+                <MudDatePicker Label="काम कब शुरू होगा"
+                               @bind-Date="_startDate"
+                               MinDate="DateTime.Today"
+                               Variant="Variant.Outlined" />
+                <MudNumericField T="int"
+                                 @bind-Value="_days"
+                                 Label="कितने दिन का काम"
+                                 Variant="Variant.Outlined"
+                                 Min="1"
+                                 Max="365" />
+            </MudStack>
+            break;
+
+        case 4:
+            <MudText Typo="Typo.h5" Class="mb-3">काम कहाँ है?</MudText>
+            <MudStack Spacing="3">
+                <MudButton Variant="Variant.Outlined"
+                           Color="@(_hasLocation ? Color.Success : Color.Primary)"
+                           Size="Size.Large"
+                           FullWidth="true"
+                           StartIcon="@Icons.Material.Filled.MyLocation"
+                           Disabled="_locating"
+                           OnClick="GetLocation">
+                    @(_hasLocation ? "जगह मिल गई ✓ (दोबारा लें)" : "काम की जगह पर हैं तो यहाँ दबाएँ")
+                </MudButton>
+
+                @if (_locationMessage is not null)
+                {
+                    <MudText Typo="Typo.caption">@_locationMessage</MudText>
+                }
+
+                <MudTextField @bind-Value="_address"
+                              Label="पूरा पता (जैसे: प्लॉट 12, सेक्टर 62, नोएडा)"
+                              Variant="Variant.Outlined"
+                              Lines="2"
+                              MaxLength="200" />
+            </MudStack>
+            break;
+
+        case 5:
+            <MudText Typo="Typo.h5" Class="mb-3">एक दिन की मजदूरी कितनी?</MudText>
+            <MudNumericField T="int"
+                             @bind-Value="_wage"
+                             Label="रुपये प्रति दिन"
+                             Variant="Variant.Outlined"
+                             Adornment="Adornment.Start"
+                             AdornmentText="₹"
+                             Min="0"
+                             Max="50000" />
+            break;
+
+        case 6:
+            <MudText Typo="Typo.h5" Class="mb-3">सारांश</MudText>
+            <MudPaper Elevation="3" Class="pa-4">
+                <MudStack Spacing="1">
+                    <MudText><b>काम:</b> @SelectedSkillName</MudText>
+                    <MudText><b>लोग:</b> @_workers</MudText>
+                    <MudText><b>शुरू:</b> @_startDate?.ToString("dd MMM yyyy")</MudText>
+                    <MudText><b>दिन:</b> @_days</MudText>
+                    <MudText><b>पता:</b> @_address</MudText>
+                    <MudText><b>मजदूरी:</b> ₹@_wage रोज़ प्रति मजदूर</MudText>
+                    <MudText><b>कुल खर्च (अंदाज़ा):</b> ₹@(_wage* _days * _workers)</MudText>
+                </MudStack>
+            </MudPaper>
+            break;
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+    }
+
+    <MudStack Row="true" Spacing="2" Class="mt-6">
+        @if (_step > 1)
+        {
+            <MudButton Variant="Variant.Outlined"
+                       Size="Size.Large"
+                       Style="height:60px; flex:1;"
+                       OnClick="Back">
+                पीछे
+            </MudButton>
+        }
+
+        @if (_step < TotalSteps)
+        {
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       Size="Size.Large"
+                       Style="height:60px; flex:2;"
+                       OnClick="Next">
+                आगे
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Warning"
+                       Size="Size.Large"
+                       Style="height:60px; flex:2;"
+                       Disabled="_saving"
+                       OnClick="Submit">
+                काम पोस्ट करें
+            </MudButton>
+        }
+    </MudStack>
+}
+
+@code {
+    private const int TotalSteps = 6;
+
+    private List<SkillDto> _skills = new();
+
+    private int _step = 1;
+    private int? _skillId;
+    private int _workers = 1;
+    private DateTime? _startDate = DateTime.Today;
+    private int _days = 1;
+    private double? _latitude;
+    private double? _longitude;
+    private string _address = string.Empty;
+    private int _wage;
+
+    private string? _error;
+    private string? _locationMessage;
+    private bool _loading = true;
+    private bool _saving;
+    private bool _locating;
+
+    // JS (mazdoorGeo.getPosition) se aane wali location ka apna type
+    private sealed class GeoResult
+    {
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
+    }
+
+    private bool _hasLocation => _latitude is not null && _longitude is not null;
+
+    private string SelectedSkillName =>
+        _skills.FirstOrDefault(s => s.SkillId == _skillId)?.NameHindi ?? string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Pehle profile check: bina profile ke kaam nahi daal sakte
+        var (profile, profileError) = await Builders.GetProfileAsync();
+
+        if (profileError is null && profile is null)
+        {
+            Nav.NavigateTo("/builder/profile", replace: true);
+            return;
+        }
+
+        var (skills, skillError) = await Workers.GetSkillsAsync();
+
+        if (skills is null)
+            _error = skillError ?? profileError;
+        else
+            _skills = skills;
+
+        _loading = false;
+    }
+
+    private void Back()
+    {
+        _error = null;
+        _step--;
+    }
+
+    private void Next()
+    {
+        _error = Validate(_step);
+
+        if (_error is null)
+            _step++;
+    }
+
+    // Har step ki apni jaanch. Sahi ho to null, nahi to hindi message.
+    private string? Validate(int step) => step switch
+    {
+        1 when _skillId is null => "कृपया एक काम चुनें।",
+        3 when _startDate is null => "काम शुरू होने की तारीख चुनें।",
+        3 when _startDate.Value.Date < DateTime.Today => "तारीख आज या उसके बाद की होनी चाहिए।",
+        3 when _days < 1 => "कम से कम 1 दिन लिखें।",
+        4 when !_hasLocation => "\"जगह\" वाला बटन दबाकर काम की जगह लें।",
+        4 when _address.Trim().Length < 3 => "पूरा पता लिखें।",
+        5 when _wage <= 0 => "मजदूरी लिखें।",
+        _ => null
+    };
+
+    private async Task GetLocation()
+    {
+        _locating = true;
+        _locationMessage = "जगह ढूँढ रहे हैं... ब्राउज़र की अनुमति दें।";
+
+        // GeoPoint ki jagah is page ka apna GeoResult (class), isliye namespace ka jhanjhat nahi
+        GeoResult? point = null;
+
+        try
+        {
+            point = await JS.InvokeAsync<GeoResult?>("mazdoorGeo.getPosition");
+        }
+        catch (JSException ex)
+        {
+            Console.WriteLine($"Location error: {ex.Message}");
+        }
+
+        _locating = false;
+
+        if (point is null)
+        {
+            _locationMessage = "जगह नहीं मिली। अनुमति दें या दोबारा कोशिश करें।";
+            return;
+        }
+
+        _latitude = point.Latitude;
+        _longitude = point.Longitude;
+        _locationMessage = null;
+    }
+
+    private async Task Submit()
+    {
+        _error = null;
+
+        // Aakhri baar saare steps dubara check karo
+        for (var s = 1; s < TotalSteps; s++)
+        {
+            var problem = Validate(s);
+            if (problem is not null)
+            {
+                _step = s;
+                _error = problem;
+                return;
+            }
+        }
+
+        _saving = true;
+
+        var (job, error) = await Builders.CreateJobAsync(new CreateJobRequest
+        {
+            SkillId = _skillId!.Value,
+            WorkersNeeded = _workers,
+            StartDate = _startDate!.Value.Date,
+            Days = _days,
+            DailyWage = _wage,
+            Latitude = _latitude!.Value,
+            Longitude = _longitude!.Value,
+            Address = _address
+        });
+
+        _saving = false;
+
+        if (job is null)
+        {
+            _error = error;
+            return;
+        }
+
+        Nav.NavigateTo("/builder/home");
+    }
+}

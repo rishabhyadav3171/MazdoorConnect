@@ -1,0 +1,154 @@
+﻿@page "/builder/workers"
+@using MudBlazor
+@attribute [Authorize(Roles = Roles.Builder)]
+@inject BuilderService Builders
+@inject WorkerService Workers
+@inject IJSRuntime JS
+
+<PageTitle>मजदूर ढूँढें</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-3">मजदूर ढूँढें</MudText>
+
+<MudStack Spacing="3">
+    <MudSelect T="int?" @bind-Value="_skillId" Label="कौन सा काम" Variant="Variant.Outlined" Clearable="true">
+        @foreach (var skill in _skills)
+        {
+            <MudSelectItem T="int?" Value="@((int?)skill.SkillId)">@skill.NameHindi</MudSelectItem>
+        }
+    </MudSelect>
+
+    <MudSelect T="int" @bind-Value="_radius" Label="कितनी दूरी तक" Variant="Variant.Outlined">
+        <MudSelectItem T="int" Value="5">5 किमी</MudSelectItem>
+        <MudSelectItem T="int" Value="10">10 किमी</MudSelectItem>
+        <MudSelectItem T="int" Value="20">20 किमी</MudSelectItem>
+        <MudSelectItem T="int" Value="30">30 किमी</MudSelectItem>
+    </MudSelect>
+
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               Size="Size.Large"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.MyLocation"
+               Style="height:60px;"
+               Disabled="_busy"
+               OnClick="Search">
+        मेरी जगह के आसपास खोजें
+    </MudButton>
+</MudStack>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+}
+
+@if (_busy)
+{
+    <MudProgressCircular Indeterminate="true" Class="mt-4" />
+}
+else if (_searched && _error is null)
+{
+    <MudText Typo="Typo.subtitle1" Class="mt-4 mb-2">@_workers.Count मजदूर मिले (आज उपलब्ध)</MudText>
+
+    @foreach (var w in _workers)
+    {
+        <MudPaper Elevation="3" Class="pa-4 mb-3">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                <MudIcon Icon="@Icons.Material.Filled.Person" Color="Color.Primary" Style="font-size:2.6rem;" />
+
+                <MudStack Spacing="0" Style="flex:1;">
+                    <MudText Typo="Typo.h6">@w.Name</MudText>
+                    <MudText Typo="Typo.body2">@SkillNames(w.SkillIds)</MudText>
+                    <MudText Typo="Typo.body2">@w.ExperienceYears साल का अनुभव</MudText>
+                    <MudText Typo="Typo.caption">@w.Area</MudText>
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudIcon Icon="@Icons.Material.Filled.Star" Color="Color.Warning" Size="Size.Small" />
+                        <MudText Typo="Typo.body2">@w.AvgRating.ToString("0.0")</MudText>
+                    </MudStack>
+                </MudStack>
+
+                <MudText Typo="Typo.subtitle2" Color="Color.Info">@w.DistanceKm.ToString("0.0") किमी</MudText>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @if (_workers.Count > 0)
+    {
+        <MudText Typo="Typo.caption">
+            मजदूर को चुनने और कॉल करने की सुविधा अगले phase में आएगी।
+        </MudText>
+    }
+}
+
+@code {
+    private List<SkillDto> _skills = new();
+    private List<NearbyWorkerDto> _workers = new();
+
+    private int? _skillId;
+    private int _radius = 10;
+    private string? _error;
+    private bool _busy;
+    private bool _searched;
+
+    // FIX 1: GeoPoint ki jagah is page ka apna chhota type.
+    // JS se aane wale { latitude, longitude } ko ye seedha le leta hai
+    // (JS interop me property ke naam ka chhota/bada case matter nahi karta).
+    private sealed class GeoResult
+    {
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (skills, error) = await Workers.GetSkillsAsync();
+
+        if (skills is null)
+            _error = error;
+        else
+            _skills = skills;
+    }
+
+    private async Task Search()
+    {
+        _error = null;
+        _busy = true;
+
+        // GeoResult? class hai, isliye null check seedha chalega.
+        // JS side se error aaye (permission band, JS file nahi mili) to crash ki jagah null maano.
+        GeoResult? point = null;
+
+        try
+        {
+            point = await JS.InvokeAsync<GeoResult?>("mazdoorGeo.getPosition");
+        }
+        catch (JSException ex)
+        {
+            Console.WriteLine($"Location error: {ex.Message}");
+        }
+
+        if (point is null)
+        {
+            _busy = false;
+            _error = "जगह नहीं मिली। ब्राउज़र में लोकेशन की अनुमति दें।";
+            return;
+        }
+
+        // FIX 3: point ka type ab pakka hai, isliye call sahi bind hota hai
+        // aur result / error ka type infer ho jaata hai (CS8130 gaya)
+        var (result, error) = await Builders.FindWorkersAsync(point.Latitude, point.Longitude, _skillId, _radius);
+
+        _busy = false;
+
+        if (result is null)
+        {
+            _error = error;
+            return;
+        }
+
+        _workers = result;
+        _searched = true;
+    }
+
+    private string SkillNames(List<int> ids) =>
+        string.Join(", ", _skills.Where(s => ids.Contains(s.SkillId)).Select(s => s.NameHindi));
+}

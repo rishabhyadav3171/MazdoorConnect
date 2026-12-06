@@ -1,0 +1,31 @@
+﻿@using MudBlazor
+<MudPaper Elevation="3" Class="pa-4 mb-3">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+        @* <MudIcon Icon="@SkillIcons.Get(Job.SkillIconName)" Color="Color.Primary" Style="font-size:2.6rem;" /> *@
+
+        <MudStack Spacing="0" Style="flex:1;">
+            <MudText Typo="Typo.h6">@Job.SkillNameHindi चाहिए</MudText>
+            <MudText Typo="Typo.body2">
+                @Job.WorkersNeeded लोग  |  @Job.Days दिन  |  ₹@Job.DailyWage.ToString("0") रोज़
+            </MudText>
+            <MudText Typo="Typo.body2">शुरू: @Job.StartDate.ToString("dd MMM yyyy")</MudText>
+            <MudText Typo="Typo.caption">@Job.Address</MudText>
+
+            @if (ShowBuilder)
+            {
+                <MudText Typo="Typo.caption">काम देने वाले: @Job.BuilderName</MudText>
+            }
+        </MudStack>
+
+        @if (DistanceKm is not null)
+        {
+            <MudText Typo="Typo.subtitle2" Color="Color.Info">@DistanceKm.Value.ToString("0.0") किमी</MudText>
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public JobDto Job { get; set; } = default!;
+    [Parameter] public double? DistanceKm { get; set; }
+    [Parameter] public bool ShowBuilder { get; set; }
+}

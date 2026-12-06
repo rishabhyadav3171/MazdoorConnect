@@ -1,36 +1,109 @@
 ﻿@page "/builder/home"
 @using MudBlazor
 @attribute [Authorize(Roles = Roles.Builder)]
-@inject HttpClient Http
+@inject BuilderService Builders
+@inject NavigationManager Nav
 
 <PageTitle>बिल्डर होम</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-2">नमस्ते! 🙏</MudText>
-<MudText Class="mb-4">
-    लॉगिन सफल हुआ। अगले phases में यहाँ "नया काम डालें" और मजदूर ढूँढने की सुविधा आएगी।
-</MudText>
-
-<MudButton Variant="Variant.Outlined" OnClick="CheckMe">टोकन जाँचें (/api/auth/me)</MudButton>
-
-@if (_result is not null)
+@if (_loading)
 {
-    <MudPaper Class="pa-3 mt-3">
-        <MudText Style="word-break:break-all;">@_result</MudText>
-    </MudPaper>
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else if (_profile is null)
+{
+    <MudStack AlignItems="AlignItems.Center" Spacing="4" Class="mt-6">
+        <MudIcon Icon="@Icons.Material.Filled.Apartment" Color="Color.Primary" Style="font-size:5rem;" />
+        <MudText Typo="Typo.h5" Align="Align.Center">नमस्ते! 🙏</MudText>
+        <MudText Align="Align.Center">काम डालने के लिए पहले अपनी प्रोफ़ाइल बनाएँ।</MudText>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_error</MudAlert>
+        }
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Warning"
+                   Size="Size.Large"
+                   FullWidth="true"
+                   Style="height:72px; font-size:1.3rem;"
+                   OnClick="@(() => Nav.NavigateTo("/builder/profile"))">
+            प्रोफ़ाइल बनाएँ
+        </MudButton>
+    </MudStack>
+}
+else
+{
+    <MudText Typo="Typo.h5" Class="mb-3">नमस्ते, @_profile.Name 🙏</MudText>
+
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Warning"
+               Size="Size.Large"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.Add"
+               Style="height:76px; font-size:1.4rem;"
+               Class="mb-3"
+               OnClick="@(() => Nav.NavigateTo("/builder/jobs/new"))">
+        नया काम डालें
+    </MudButton>
+
+    <MudButton Variant="Variant.Outlined"
+               Size="Size.Large"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.Search"
+               Style="height:60px;"
+               Class="mb-5"
+               OnClick="@(() => Nav.NavigateTo("/builder/workers"))">
+        मजदूर ढूँढें
+    </MudButton>
+
+    <MudText Typo="Typo.h6" Class="mb-2">मेरे चल रहे काम</MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+    }
+
+    @if (_jobs.Count == 0)
+    {
+        <MudText Color="Color.Secondary">अभी कोई काम नहीं डाला है।</MudText>
+    }
+
+    @foreach (var job in _jobs)
+    {
+        <JobCard Job="job" />
+    }
+
+    <MudButton Variant="Variant.Text"
+               StartIcon="@Icons.Material.Filled.Edit"
+               OnClick="@(() => Nav.NavigateTo("/builder/profile"))">
+        प्रोफ़ाइल बदलें
+    </MudButton>
 }
 
 @code {
-    private string? _result;
+    private BuilderProfileDto? _profile;
+    private List<JobDto> _jobs = new();
+    private string? _error;
+    private bool _loading = true;
 
-    private async Task CheckMe()
+    protected override async Task OnInitializedAsync()
     {
-        try
+        var (profile, profileError) = await Builders.GetProfileAsync();
+
+        _profile = profile;
+        _error = profileError;
+
+        if (profile is not null)
         {
-            _result = await Http.GetStringAsync("api/auth/me");
+            var (jobs, jobsError) = await Builders.GetMyJobsAsync();
+
+            if (jobs is not null)
+                _jobs = jobs;
+            else
+                _error = jobsError;
         }
-        catch (HttpRequestException ex)
-        {
-            _result = "Error: " + ex.Message;
-        }
+
+        _loading = false;
     }
 }
