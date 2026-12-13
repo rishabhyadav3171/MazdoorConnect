@@ -16,7 +16,7 @@ public class AppDbContext : DbContext
     public DbSet<WorkerSkill> WorkerSkills => Set<WorkerSkill>();
     public DbSet<BuilderProfile> BuilderProfiles => Set<BuilderProfile>();
     public DbSet<Job> Jobs => Set<Job>();
-
+    public DbSet<JobApplication> JobApplications => Set<JobApplication>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -103,6 +103,20 @@ public class AppDbContext : DbContext
 
             // "Khule kaam, aane wali tareekh" wali query tez rahe
             entity.HasIndex(j => new { j.Status, j.StartDate });
+        });
+
+        modelBuilder.Entity<JobApplication>(entity =>
+        {
+            entity.HasKey(a => a.ApplicationId);
+            entity.Property(a => a.Status).IsRequired().HasMaxLength(20);
+
+            // Ek mazdoor ek kaam par ek hi baar aavedan kar sakta hai
+            entity.HasIndex(a => new { a.JobId, a.WorkerId }).IsUnique();
+
+            entity.HasOne(a => a.Job).WithMany().HasForeignKey(a => a.JobId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(a => a.Worker).WithMany().HasForeignKey(a => a.WorkerId)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

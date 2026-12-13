@@ -1,0 +1,86 @@
+﻿@page "/worker/applications"
+@using MudBlazor
+@attribute [Authorize(Roles = Roles.Worker)]
+@inject WorkerService Workers
+@inject NavigationManager Nav
+
+<PageTitle>मेरे आवेदन</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-3">मेरे आवेदन</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else
+{
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+    }
+    else if (_applications.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="mb-3">आपने अभी किसी काम के लिए आवेदन नहीं किया है।</MudText>
+    }
+
+    @foreach (var app in _applications)
+    {
+        <JobCard Job="app.Job" ShowBuilder="true" ShowStatus="true">
+            <Actions>
+                @if (app.Status == ApplicationStatus.Selected)
+                {
+                    <MudAlert Severity="Severity.Success" Class="mb-2">
+                        आपको चुन लिया गया है! अब बिल्डर से बात करें।
+                    </MudAlert>
+
+                    @if (app.BuilderMobile is not null)
+                    {
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Success"
+                                   Size="Size.Large"
+                                   FullWidth="true"
+                                   StartIcon="@Icons.Material.Filled.Call"
+                                   Href="@($"tel:{app.BuilderMobile}")">
+                            कॉल करें: @app.BuilderMobile
+                        </MudButton>
+                    }
+                }
+                else if (app.Status == ApplicationStatus.Applied)
+                {
+                    <MudAlert Severity="Severity.Info">
+                        आवेदन भेज दिया है। बिल्डर के फ़ैसले का इंतज़ार करें।
+                    </MudAlert>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Normal">इस बार आपको नहीं चुना गया।</MudAlert>
+                }
+            </Actions>
+        </JobCard>
+    }
+
+    <MudButton Variant="Variant.Text"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.ArrowBack"
+               OnClick="@(() => Nav.NavigateTo("/worker/home"))">
+        होम पर वापस
+    </MudButton>
+}
+
+@code {
+    private List<MyApplicationDto> _applications = new();
+    private string? _error;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (applications, error) = await Workers.GetMyApplicationsAsync();
+
+        if (applications is null)
+            _error = error;
+        else
+            _applications = applications;
+
+        _loading = false;
+    }
+}

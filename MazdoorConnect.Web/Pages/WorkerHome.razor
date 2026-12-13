@@ -3,6 +3,7 @@
 @attribute [Authorize(Roles = Roles.Worker)]
 @inject WorkerService Workers
 @inject NavigationManager Nav
+@inject ISnackbar Snackbar
 
 <PageTitle>मजदूर होम</PageTitle>
 
@@ -55,6 +56,14 @@ else
         <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
     }
 
+    <MudButton Variant="Variant.Outlined"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.Assignment"
+               Class="mb-4"
+               OnClick="@(() => Nav.NavigateTo("/worker/applications"))">
+        मेरे आवेदन
+    </MudButton>
+
     <MudText Typo="Typo.h6" Class="mb-2">आसपास के काम (@Radius किमी)</MudText>
 
     @if (_jobsError is not null)
@@ -68,17 +77,31 @@ else
 
     @foreach (var job in _jobs)
     {
-        <JobCard Job="job" DistanceKm="job.DistanceKm" ShowBuilder="true" />
+        <JobCard Job="job" DistanceKm="job.DistanceKm" ShowBuilder="true">
+            <Actions>
+                @if (job.HasApplied)
+                {
+                    <MudButton Variant="Variant.Outlined" FullWidth="true" Disabled="true">
+                        आवेदन हो चुका ✓
+                    </MudButton>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Success"
+                               Size="Size.Large"
+                               FullWidth="true"
+                               Style="height:56px; font-size:1.15rem;"
+                               Disabled="@(_applyingId == job.JobId)"
+                               OnClick="() => Apply(job)">
+                        हाँ, मैं आऊँगा
+                    </MudButton>
+                }
+            </Actions>
+        </JobCard>
     }
 
-    @if (_jobs.Count > 0)
-    {
-        <MudText Typo="Typo.caption" Class="mb-3">
-            "हाँ, मैं आऊँगा" का बटन अगले phase में आएगा।
-        </MudText>
-    }
-
-    <MudButton Variant="Variant.Outlined"
+    <MudButton Variant="Variant.Text"
                FullWidth="true"
                StartIcon="@Icons.Material.Filled.Edit"
                OnClick="@(() => Nav.NavigateTo("/worker/profile"))">
@@ -95,6 +118,7 @@ else
     private string? _jobsError;
     private bool _loading = true;
     private bool _saving;
+    private int? _applyingId;
 
     protected override async Task OnInitializedAsync()
     {
@@ -135,5 +159,24 @@ else
         }
 
         _profile = updated;
+    }
+
+    private async Task Apply(NearbyJobDto job)
+    {
+        _error = null;
+        _applyingId = job.JobId;
+
+        var (application, error) = await Workers.ApplyAsync(job.JobId);
+
+        _applyingId = null;
+
+        if (application is null)
+        {
+            _error = error;
+            return;
+        }
+
+        job.HasApplied = true;
+        Snackbar.Add("आवेदन भेज दिया गया। बिल्डर के फ़ैसले का इंतज़ार करें।", Severity.Success);
     }
 }

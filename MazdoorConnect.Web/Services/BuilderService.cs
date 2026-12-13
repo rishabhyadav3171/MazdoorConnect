@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using MazdoorConnect.Shared.Dtos;
 
+
 namespace MazdoorConnect.Web.Services;
 
 public class BuilderService
@@ -43,6 +44,16 @@ public class BuilderService
 
     public Task<(List<JobDto>? Data, string? Error)> GetMyJobsAsync() =>
         HttpHelpers.SendAsync<List<JobDto>>(() => _http.GetAsync("api/jobs"));
+
+    public Task<(List<ApplicantDto>? Data, string? Error)> GetApplicantsAsync(int jobId) =>
+        HttpHelpers.SendAsync<List<ApplicantDto>>(() => _http.GetAsync($"api/jobs/{jobId}/applicants"));
+
+    public Task<(List<ApplicantDto>? Data, string? Error)> SelectWorkerAsync(int jobId, int applicationId) =>
+        HttpHelpers.SendAsync<List<ApplicantDto>>(() =>
+            _http.PostAsJsonAsync($"api/jobs/{jobId}/select-worker", new SelectWorkerRequest { ApplicationId = applicationId }));
+
+    public Task<(JobDto? Data, string? Error)> CompleteJobAsync(int jobId) =>
+        HttpHelpers.SendAsync<JobDto>(() => _http.PutAsync($"api/jobs/{jobId}/complete", null));
 
     public Task<(List<NearbyWorkerDto>? Data, string? Error)> FindWorkersAsync(
         double lat, double lng, int? skillId, int radiusKm)

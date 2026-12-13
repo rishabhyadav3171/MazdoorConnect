@@ -22,10 +22,31 @@
             <MudText Typo="Typo.subtitle2" Color="Color.Info">@DistanceKm.Value.ToString("0.0") किमी</MudText>
         }
     </MudStack>
+
+    @if (ShowStatus || ShowCounts)
+    {
+        <MudDivider Class="my-2" />
+
+        <MudText Typo="Typo.body2">
+            स्थिति: <b>@StatusText.Job(Job.Status)</b>
+            @if (ShowCounts)
+            {
+                <span>  |  आवेदन: @Job.ApplicantCount  |  चुने गए: @Job.SelectedCount / @Job.WorkersNeeded</span>
+            }
+        </MudText>
+    }
+
+    @if (Actions is not null)
+    {
+        <div class="mt-3">@Actions</div>
+    }
 </MudPaper>
 
 @code {
     [Parameter, EditorRequired] public JobDto Job { get; set; } = default!;
     [Parameter] public double? DistanceKm { get; set; }
     [Parameter] public bool ShowBuilder { get; set; }
+    [Parameter] public bool ShowStatus { get; set; }
+    [Parameter] public bool ShowCounts { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
 }

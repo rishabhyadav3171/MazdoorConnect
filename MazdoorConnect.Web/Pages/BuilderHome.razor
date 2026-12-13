@@ -57,7 +57,7 @@ else
         मजदूर ढूँढें
     </MudButton>
 
-    <MudText Typo="Typo.h6" Class="mb-2">मेरे चल रहे काम</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2">मेरे काम</MudText>
 
     @if (_error is not null)
     {
@@ -71,7 +71,17 @@ else
 
     @foreach (var job in _jobs)
     {
-        <JobCard Job="job" />
+        <JobCard Job="job" ShowStatus="true" ShowCounts="true">
+            <Actions>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           FullWidth="true"
+                           StartIcon="@Icons.Material.Filled.People"
+                           OnClick="() => OpenApplicants(job)">
+                    आवेदन देखें (@job.ApplicantCount)
+                </MudButton>
+            </Actions>
+        </JobCard>
     }
 
     <MudButton Variant="Variant.Text"
@@ -106,4 +116,6 @@ else
 
         _loading = false;
     }
+
+    private void OpenApplicants(JobDto job) => Nav.NavigateTo($"/builder/jobs/{job.JobId}/applicants");
 }

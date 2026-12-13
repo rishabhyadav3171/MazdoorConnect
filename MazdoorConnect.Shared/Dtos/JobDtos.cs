@@ -34,12 +34,17 @@ public class JobDto
     public string Status { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public string BuilderName { get; set; } = string.Empty;
+
+    // Builder ki list me dikhane ke liye
+    public int ApplicantCount { get; set; }
+    public int SelectedCount { get; set; }
 }
 
-// Mazdoor ko dikhne wala kaam: JobDto + doori
+// Mazdoor ko dikhne wala kaam: JobDto + doori + kya usne pehle hi aavedan kiya
 public class NearbyJobDto : JobDto
 {
     public double DistanceKm { get; set; }
+    public bool HasApplied { get; set; }
 }
 
 // Builder ko dikhne wala mazdoor. Mobile number jaan-boojhkar nahi hai.

@@ -57,4 +57,10 @@ public class WorkerService
 
     public Task<(List<NearbyJobDto>? Data, string? Error)> GetNearbyJobsAsync(int radiusKm) =>
         HttpHelpers.SendAsync<List<NearbyJobDto>>(() => _http.GetAsync($"api/jobs/nearby?radiusKm={radiusKm}"));
+
+    public Task<(MyApplicationDto? Data, string? Error)> ApplyAsync(int jobId) =>
+        HttpHelpers.SendAsync<MyApplicationDto>(() => _http.PostAsync($"api/jobs/{jobId}/apply", null));
+
+    public Task<(List<MyApplicationDto>? Data, string? Error)> GetMyApplicationsAsync() =>
+        HttpHelpers.SendAsync<List<MyApplicationDto>>(() => _http.GetAsync("api/jobs/applied"));
 }

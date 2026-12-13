@@ -113,6 +113,38 @@ namespace MazdoorConnect.Api.Migrations
                     b.ToTable("Jobs");
                 });
 
+            modelBuilder.Entity("MazdoorConnect.Api.Entities.JobApplication", b =>
+                {
+                    b.Property<int>("ApplicationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ApplicationId"));
+
+                    b.Property<DateTime>("AppliedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("WorkerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ApplicationId");
+
+                    b.HasIndex("WorkerId");
+
+                    b.HasIndex("JobId", "WorkerId")
+                        .IsUnique();
+
+                    b.ToTable("JobApplications");
+                });
+
             modelBuilder.Entity("MazdoorConnect.Api.Entities.OtpRequest", b =>
                 {
                     b.Property<int>("OtpId")
@@ -354,6 +386,25 @@ namespace MazdoorConnect.Api.Migrations
                     b.Navigation("Builder");
 
                     b.Navigation("Skill");
+                });
+
+            modelBuilder.Entity("MazdoorConnect.Api.Entities.JobApplication", b =>
+                {
+                    b.HasOne("MazdoorConnect.Api.Entities.Job", "Job")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MazdoorConnect.Api.Entities.WorkerProfile", "Worker")
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Job");
+
+                    b.Navigation("Worker");
                 });
 
             modelBuilder.Entity("MazdoorConnect.Api.Entities.WorkerProfile", b =>
