@@ -1,0 +1,77 @@
+﻿@page "/my-ratings"
+@attribute [Authorize]
+@inject RatingService Ratings
+@inject NavigationManager Nav
+
+<PageTitle>मेरी रेटिंग</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-3">मेरी रेटिंग</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else if (_data is null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3">@(_error ?? "रेटिंग नहीं मिल पाई।")</MudAlert>
+}
+else
+{
+    <MudPaper Elevation="4" Class="pa-5 mb-4" Style="text-align:center;">
+        @if (_data.Count == 0)
+        {
+            <MudText Typo="Typo.h6">अभी कोई रेटिंग नहीं मिली है।</MudText>
+            <MudText Typo="Typo.body2">काम पूरा होने के बाद यहाँ रेटिंग दिखेंगी।</MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.h2">@_data.AverageStars.ToString("0.0")</MudText>
+            <MudText Typo="Typo.h5" Color="Color.Warning">@StarText((int)Math.Round(_data.AverageStars))</MudText>
+            <MudText Typo="Typo.body2">@_data.Count रेटिंग</MudText>
+        }
+    </MudPaper>
+
+    @foreach (var item in _data.Items)
+    {
+        <MudPaper Elevation="2" Class="pa-4 mb-3">
+            <MudText Typo="Typo.h6" Color="Color.Warning">@StarText(item.Stars)</MudText>
+
+            @if (!string.IsNullOrWhiteSpace(item.Comment))
+            {
+                <MudText Typo="Typo.body1" Class="my-1">@item.Comment</MudText>
+            }
+
+            <MudText Typo="Typo.caption">
+                @item.FromName  |  @item.SkillNameHindi का काम  |  @item.CreatedAt.ToString("dd MMM yyyy")
+            </MudText>
+        </MudPaper>
+    }
+}
+
+<MudButton Variant="Variant.Text"
+           FullWidth="true"
+           StartIcon="@Icons.Material.Filled.ArrowBack"
+           OnClick="@(() => Nav.NavigateTo("/"))">
+    होम पर वापस
+</MudButton>
+
+@code {
+    private MyRatingsDto? _data;
+    private string? _error;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await Ratings.GetReceivedAsync();
+
+        _data = data;
+        _error = error;
+        _loading = false;
+    }
+
+    private static string StarText(int stars)
+    {
+        stars = Math.Clamp(stars, 0, 5);
+        return new string('★', stars) + new string('☆', 5 - stars);
+    }
+}

@@ -1,6 +1,8 @@
-﻿@using MudBlazor
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
+@implements IDisposable
 @inject ClientAuthService Auth
+@inject RatingService Ratings
+@inject AuthenticationStateProvider AuthProvider
 @inject NavigationManager Nav
 
 <MudThemeProvider />
@@ -12,8 +14,19 @@
     <MudAppBar Color="Color.Primary" Elevation="2">
         <MudText Typo="Typo.h6">मजदूर कनेक्ट</MudText>
         <MudSpacer />
+
         <AuthorizeView>
             <Authorized>
+                <MudBadge Content="_pending" Visible="@(_pending > 0)" Color="Color.Error" Overlap="true">
+                    <MudIconButton Icon="@Icons.Material.Filled.RateReview"
+                                   Color="Color.Inherit"
+                                   OnClick="@(() => Nav.NavigateTo("/rate"))" />
+                </MudBadge>
+
+                <MudIconButton Icon="@Icons.Material.Filled.Star"
+                               Color="Color.Inherit"
+                               OnClick="@(() => Nav.NavigateTo("/my-ratings"))" />
+
                 <MudIconButton Icon="@Icons.Material.Filled.Logout"
                                Color="Color.Inherit"
                                OnClick="Logout" />
@@ -29,9 +42,56 @@
 </MudLayout>
 
 @code {
+    private int _pending;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Har baar page badalne par "rating baaki" ginti dobara dekho
+        Nav.LocationChanged += OnLocationChanged;
+
+        await RefreshPendingAsync();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _ = RefreshAndRenderAsync();
+    }
+
+    private async Task RefreshAndRenderAsync()
+    {
+        await RefreshPendingAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshPendingAsync()
+    {
+        try
+        {
+            var state = await AuthProvider.GetAuthenticationStateAsync();
+
+            if (state.User.Identity?.IsAuthenticated != true)
+            {
+                _pending = 0;
+                return;
+            }
+
+            var (tasks, _) = await Ratings.GetPendingAsync();
+            _pending = tasks?.Count ?? 0;
+        }
+        catch
+        {
+            _pending = 0;
+        }
+    }
+
     private async Task Logout()
     {
         await Auth.LogoutAsync();
         Nav.NavigateTo("/", replace: true);
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
     }
 }

@@ -1,6 +1,9 @@
 ﻿using MazdoorConnect.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using MazdoorConnect.Api.Entities;
+using Microsoft.EntityFrameworkCore;
+
 namespace MazdoorConnect.Api.Data;
 
 public class AppDbContext : DbContext
@@ -17,6 +20,7 @@ public class AppDbContext : DbContext
     public DbSet<BuilderProfile> BuilderProfiles => Set<BuilderProfile>();
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<JobApplication> JobApplications => Set<JobApplication>();
+    public DbSet<Rating> Ratings => Set<Rating>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -83,6 +87,7 @@ public class AppDbContext : DbContext
             entity.Property(b => b.Name).IsRequired().HasMaxLength(60);
             entity.Property(b => b.CompanyName).HasMaxLength(100);
             entity.Property(b => b.City).HasMaxLength(60);
+            entity.Property(b => b.AvgRating).HasPrecision(3, 2);
             entity.HasIndex(b => b.UserId).IsUnique();
 
             entity.HasOne<User>().WithOne().HasForeignKey<BuilderProfile>(b => b.UserId);
@@ -117,6 +122,23 @@ public class AppDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(a => a.Worker).WithMany().HasForeignKey(a => a.WorkerId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Rating>(entity =>
+        {
+            entity.HasKey(r => r.RatingId);
+            entity.Property(r => r.Comment).HasMaxLength(200);
+
+            // Ek kaam par ek insaan ko ek hi baar rating
+            entity.HasIndex(r => new { r.JobId, r.FromUserId, r.ToUserId }).IsUnique();
+            entity.HasIndex(r => r.ToUserId);
+
+            // Database khud bhi 1 se 5 se bahar ke tare rokega
+            entity.ToTable(t => t.HasCheckConstraint("CK_Ratings_Stars", "[Stars] >= 1 AND [Stars] <= 5"));
+
+            entity.HasOne<Job>().WithMany().HasForeignKey(r => r.JobId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(r => r.FromUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(r => r.ToUserId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

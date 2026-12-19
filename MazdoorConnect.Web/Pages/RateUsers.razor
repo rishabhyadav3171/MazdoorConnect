@@ -1,0 +1,150 @@
+﻿@page "/rate"
+@attribute [Authorize]
+@inject RatingService Ratings
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<PageTitle>रेटिंग दें</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-3">रेटिंग दें</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+}
+else
+{
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+    }
+
+    @if (_tasks.Count == 0)
+    {
+        <MudText Color="Color.Secondary" Class="mb-3">अभी कोई रेटिंग बाकी नहीं है।</MudText>
+    }
+
+    @foreach (var task in _tasks)
+    {
+        var draft = GetDraft(task);
+
+        <MudPaper Elevation="3" Class="pa-4 mb-3">
+            <MudText Typo="Typo.h6">@task.ToName</MudText>
+            <MudText Typo="Typo.body2">
+                @(task.ToRole == Roles.Builder ? "काम देने वाले" : "मजदूर")  |  @task.SkillNameHindi का काम  |  @task.StartDate.ToString("dd MMM yyyy")
+            </MudText>
+
+            <MudStack Row="true" Justify="Justify.Center" Class="my-2">
+                @for (var star = 1; star <= 5; star++)
+                {
+                    var value = star;
+
+                    <MudIconButton Icon="@(draft.Stars >= value ? Icons.Material.Filled.Star : Icons.Material.Outlined.StarBorder)"
+                                   Color="Color.Warning"
+                                   Size="Size.Large"
+                                   OnClick="() => draft.Stars = value" />
+                }
+            </MudStack>
+
+            <MudTextField @bind-Value="draft.Comment"
+                          Label="कुछ लिखना चाहें तो (ज़रूरी नहीं)"
+                          Variant="Variant.Outlined"
+                          Lines="2"
+                          MaxLength="200" />
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Success"
+                       Size="Size.Large"
+                       FullWidth="true"
+                       Class="mt-3"
+                       Disabled="@(draft.Stars == 0 || _busyKey == KeyOf(task))"
+                       OnClick="() => Submit(task)">
+                रेटिंग भेजें
+            </MudButton>
+        </MudPaper>
+    }
+
+    <MudButton Variant="Variant.Text"
+               FullWidth="true"
+               StartIcon="@Icons.Material.Filled.ArrowBack"
+               OnClick="@(() => Nav.NavigateTo("/"))">
+        होम पर वापस
+    </MudButton>
+}
+
+@code {
+    private sealed class RateDraft
+    {
+        public int Stars { get; set; }
+        public string Comment { get; set; } = string.Empty;
+    }
+
+    private List<RatingTaskDto> _tasks = new();
+    private readonly Dictionary<string, RateDraft> _drafts = new();
+    private string? _error;
+    private string? _busyKey;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (tasks, error) = await Ratings.GetPendingAsync();
+
+        if (tasks is null)
+            _error = error;
+        else
+            _tasks = tasks;
+
+        _loading = false;
+    }
+
+    private static string KeyOf(RatingTaskDto task) => $"{task.JobId}-{task.ToUserId}";
+
+    // Har insaan ke liye alag "kaccha" form: tare aur tippani
+    private RateDraft GetDraft(RatingTaskDto task)
+    {
+        var key = KeyOf(task);
+
+        if (!_drafts.TryGetValue(key, out var draft))
+        {
+            draft = new RateDraft();
+            _drafts[key] = draft;
+        }
+
+        return draft;
+    }
+
+    private async Task Submit(RatingTaskDto task)
+    {
+        var draft = GetDraft(task);
+
+        if (draft.Stars < 1)
+        {
+            _error = "पहले तारे चुनें।";
+            return;
+        }
+
+        _error = null;
+        _busyKey = KeyOf(task);
+
+        var error = await Ratings.SubmitAsync(new CreateRatingRequest
+        {
+            JobId = task.JobId,
+            ToUserId = task.ToUserId,
+            Stars = draft.Stars,
+            Comment = draft.Comment
+        });
+
+        _busyKey = null;
+
+        if (error is not null)
+        {
+            _error = error;
+            return;
+        }
+
+        _tasks.Remove(task);
+        _drafts.Remove(KeyOf(task));
+
+        Snackbar.Add("धन्यवाद! रेटिंग दर्ज हो गई।", Severity.Success);
+    }
+}

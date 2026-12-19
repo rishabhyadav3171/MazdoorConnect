@@ -30,6 +30,10 @@ namespace MazdoorConnect.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BuilderId"));
 
+                    b.Property<decimal>("AvgRating")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -180,6 +184,49 @@ namespace MazdoorConnect.Api.Migrations
                     b.HasIndex("MobileNumber");
 
                     b.ToTable("OtpRequests");
+                });
+
+            modelBuilder.Entity("MazdoorConnect.Api.Entities.Rating", b =>
+                {
+                    b.Property<int>("RatingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RatingId"));
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FromUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ToUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("RatingId");
+
+                    b.HasIndex("FromUserId");
+
+                    b.HasIndex("ToUserId");
+
+                    b.HasIndex("JobId", "FromUserId", "ToUserId")
+                        .IsUnique();
+
+                    b.ToTable("Ratings", t =>
+                        {
+                            t.HasCheckConstraint("CK_Ratings_Stars", "[Stars] >= 1 AND [Stars] <= 5");
+                        });
                 });
 
             modelBuilder.Entity("MazdoorConnect.Api.Entities.Skill", b =>
@@ -405,6 +452,27 @@ namespace MazdoorConnect.Api.Migrations
                     b.Navigation("Job");
 
                     b.Navigation("Worker");
+                });
+
+            modelBuilder.Entity("MazdoorConnect.Api.Entities.Rating", b =>
+                {
+                    b.HasOne("MazdoorConnect.Api.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MazdoorConnect.Api.Entities.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MazdoorConnect.Api.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MazdoorConnect.Api.Entities.WorkerProfile", b =>

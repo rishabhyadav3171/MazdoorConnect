@@ -1,5 +1,4 @@
-﻿@using MudBlazor
-<MudPaper Elevation="3" Class="pa-4 mb-3">
+﻿<MudPaper Elevation="3" Class="pa-4 mb-3">
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
         @* <MudIcon Icon="@SkillIcons.Get(Job.SkillIconName)" Color="Color.Primary" Style="font-size:2.6rem;" /> *@
 
@@ -13,7 +12,9 @@
 
             @if (ShowBuilder)
             {
-                <MudText Typo="Typo.caption">काम देने वाले: @Job.BuilderName</MudText>
+                <MudText Typo="Typo.caption">
+                    काम देने वाले: @Job.BuilderName@(Job.BuilderRating > 0 ? $"  ★ {Job.BuilderRating:0.0}" : "")
+                </MudText>
             }
         </MudStack>
 

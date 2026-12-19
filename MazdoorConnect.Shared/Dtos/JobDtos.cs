@@ -34,6 +34,7 @@ public class JobDto
     public string Status { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public string BuilderName { get; set; } = string.Empty;
+    public decimal BuilderRating { get; set; }
 
     // Builder ki list me dikhane ke liye
     public int ApplicantCount { get; set; }

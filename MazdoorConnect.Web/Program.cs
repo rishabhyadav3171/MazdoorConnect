@@ -25,5 +25,6 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredServ
 builder.Services.AddScoped<ClientAuthService>();
 builder.Services.AddScoped<WorkerService>();
 builder.Services.AddScoped<BuilderService>();
+builder.Services.AddScoped<RatingService>();
 
 await builder.Build().RunAsync();

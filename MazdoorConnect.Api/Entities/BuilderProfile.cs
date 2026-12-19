@@ -7,4 +7,5 @@ public class BuilderProfile
     public string Name { get; set; } = string.Empty;
     public string CompanyName { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
+    public decimal AvgRating { get; set; }
 }

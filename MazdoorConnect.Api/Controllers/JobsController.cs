@@ -453,6 +453,7 @@ public class JobsController : ControllerBase
         Address = j.Address,
         Status = j.Status,
         CreatedAt = j.CreatedAt,
-        BuilderName = j.Builder.Name
+        BuilderName = j.Builder.Name,
+        BuilderRating = j.Builder.AvgRating
     };
 }
